@@ -1,0 +1,80 @@
+# SAFER-AI Consultation System - TODO
+
+## Phase 1: Database Schema & Backend Setup
+- [x] Create database schema for assessments table
+- [x] Create database schema for prompt changes table
+- [x] Create database schema for audit logs table
+- [x] Generate and apply database migrations
+- [x] Create database helper functions for assessments
+- [x] Create database helper functions for prompt changes
+- [x] Create database helper functions for audit logs
+
+## Phase 2: Backend tRPC Routers
+- [x] Create assessment router with list/detail/create procedures
+- [x] Create SWAT router with decision submission procedures
+- [x] Create prompt changes router with submission/verification procedures
+- [x] Create metrics router for leadership dashboard
+- [x] Add mock data generation for development
+- [x] Implement role-based access control (Developer/SWAT/Admin)
+
+## Phase 3: Multi-Agent Lambda Orchestration
+- [x] Create Agent 1 - PDF Parser simulation
+- [x] Create Agent 2 - Risk Analyzer simulation
+- [x] Create Agent 3 - Consultation Generator with Claude integration
+- [x] Create Agent 4 - Prompt Verifier with AI verification
+- [x] Create Agent 5 - Decision Handler with email notifications
+- [x] Create Step Functions workflow orchestration
+- [ ] Add S3 storage integration for PDFs and reports
+
+## Phase 4: Developer Portal
+- [x] Create My Assessments page with list view
+- [x] Create Assessment Detail page
+- [x] Create Submit Changes page with fix forms
+- [ ] Add side-by-side comparison UI for prompts
+- [ ] Implement file upload for PDF submissions
+- [ ] Add status tracking and timeline view
+
+## Phase 5: SWAT Command Center
+- [x] Create SWAT Dashboard with active queue
+- [x] Create Review Detail page with all assessment info
+- [x] Add AI Analysis summary card
+- [x] Add Required/Recommended Fixes sections
+- [x] Add ASR Tasks section with narratives
+- [x] Create Decision Panel with approval workflow
+- [ ] Add verification results review UI
+
+## Phase 6: Leadership Dashboard
+- [x] Create metrics overview with KPI cards
+- [x] Add risk distribution chart
+- [x] Add SLA compliance tracking
+- [x] Add review outcomes breakdown
+- [x] Add SWAT workload distribution
+- [ ] Add time-series charts for trends
+
+## Phase 7: Integration & Testing
+- [ ] Connect frontend to backend tRPC procedures
+- [ ] Test end-to-end workflow from submission to approval
+- [ ] Test prompt verification flow
+- [ ] Test email notification triggers
+- [ ] Add loading states and error handling
+- [ ] Add optimistic updates for mutations
+
+## Phase 8: Polish & Deployment
+- [ ] Add responsive design for mobile
+- [ ] Implement proper authentication checks
+- [ ] Add empty states and loading skeletons
+- [ ] Write vitest tests for critical procedures
+- [ ] Create deployment checkpoint
+- [ ] Document API endpoints and workflows
+
+## Phase 9: SWAT Authentication System (NEW REQUIREMENT)
+- [x] Create swat_users table in database schema
+- [x] Add password hashing utilities for SWAT credentials
+- [x] Create SWAT login page with username/password form
+- [x] Implement SWAT session management (separate from OAuth)
+- [x] Update audit logs to capture SWAT reviewer identity
+- [x] Update SWAT decision submission to log reviewer username
+- [x] Add SWAT logout functionality
+- [x] Update SWAT Dashboard to check SWAT authentication
+- [x] Update SWAT Review Detail to check SWAT authentication
+- [x] Create initial SWAT user accounts with secure passwords

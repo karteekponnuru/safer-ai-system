@@ -1,0 +1,9 @@
+{
+  "query": "INSERT INTO swatUsers (username, passwordHash, fullName, email, isActive)\nVALUES \n  ('alice.reviewer', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'Alice Reviewer', 'alice.reviewer@company.com', true),\n  ('bob.swat', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'Bob SWAT', 'bob.swat@company.com', true),\n  ('charlie.security', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'Charlie Security', 'charlie.security@company.com', true)\nON DUPLICATE KEY UPDATE username=username;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user yUesWDokNBfTVED.502d71688c9e --database kf8AwWA7j2iCcuFFGY9N3T --execute INSERT INTO swatUsers (username, passwordHash, fullName, email, isActive)\nVALUES \n  ('alice.reviewer', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'Alice Reviewer', 'alice.reviewer@company.com', true),\n  ('bob.swat', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'Bob SWAT', 'bob.swat@company.com', true),\n  ('charlie.security', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'Charlie Security', 'charlie.security@company.com', true)\nON DUPLICATE KEY UPDATE username=username;",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 1527
+}

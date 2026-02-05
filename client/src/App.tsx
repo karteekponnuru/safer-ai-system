@@ -4,32 +4,49 @@ import NotFound from "@/pages/NotFound";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
-import Home from "./pages/Home";
+
+// Developer Portal Pages
+import DeveloperHome from "./pages/developer/Home";
+import MyAssessments from "./pages/developer/MyAssessments";
+import AssessmentDetail from "./pages/developer/AssessmentDetail";
+import SubmitChanges from "./pages/developer/SubmitChanges";
+
+// SWAT Command Center Pages
+import SwatLogin from "./pages/swat/Login";
+import SwatDashboard from "./pages/swat/Dashboard";
+import SwatReview from "./pages/swat/ReviewDetail";
+
+// Leadership Dashboard Pages
+import LeadershipDashboard from "./pages/leadership/Dashboard";
 
 function Router() {
-  // make sure to consider if you need authentication for certain routes
   return (
     <Switch>
-      <Route path={"/"} component={Home} />
-      <Route path={"/404"} component={NotFound} />
-      {/* Final fallback route */}
+      {/* Developer Portal Routes */}
+      <Route path="/" component={DeveloperHome} />
+      <Route path="/my-assessments" component={MyAssessments} />
+      <Route path="/assessment/:id" component={AssessmentDetail} />
+      <Route path="/submit-changes/:id" component={SubmitChanges} />
+      
+      {/* SWAT Command Center Routes */}
+      <Route path="/swat/login" component={SwatLogin} />
+      <Route path="/swat" component={SwatDashboard} />
+      <Route path="/swat/review/:id" component={SwatReview} />
+      
+      {/* Leadership Dashboard Routes */}
+      <Route path="/leadership" component={LeadershipDashboard} />
+      
+      {/* 404 */}
+      <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>
   );
 }
 
-// NOTE: About Theme
-// - First choose a default theme according to your design style (dark or light bg), than change color palette in index.css
-//   to keep consistent foreground/background color across components
-// - If you want to make theme switchable, pass `switchable` ThemeProvider and use `useTheme` hook
-
 function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider
-        defaultTheme="light"
-        // switchable
-      >
+      <ThemeProvider defaultTheme="light">
         <TooltipProvider>
           <Toaster />
           <Router />

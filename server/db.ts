@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, desc, and, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { InsertUser, users, assessments, promptChanges, auditLogs, InsertAssessment, InsertPromptChange, InsertAuditLog } from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -89,4 +89,183 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+// Assessment queries
+export async function createAssessment(assessment: InsertAssessment) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const result = await db.insert(assessments).values(assessment);
+  return result;
+}
+
+export async function getAssessmentById(assessmentId: string) {
+  const db = await getDb();
+  if (!db) return undefined;
+  
+  const result = await db
+    .select()
+    .from(assessments)
+    .where(eq(assessments.assessmentId, assessmentId))
+    .limit(1);
+  
+  return result[0];
+}
+
+export async function getAssessmentsByDeveloper(developerEmail: string) {
+  const db = await getDb();
+  if (!db) return [];
+  
+  return await db
+    .select()
+    .from(assessments)
+    .where(eq(assessments.developer, developerEmail))
+    .orderBy(desc(assessments.createdAt));
+}
+
+export async function getAssessmentsByStatus(status: string) {
+  const db = await getDb();
+  if (!db) return [];
+  
+  return await db
+    .select()
+    .from(assessments)
+    .where(eq(assessments.status, status as any))
+    .orderBy(desc(assessments.createdAt));
+}
+
+export async function getAssessmentsBySwat(swatEmail: string) {
+  const db = await getDb();
+  if (!db) return [];
+  
+  return await db
+    .select()
+    .from(assessments)
+    .where(eq(assessments.assignedTo, swatEmail))
+    .orderBy(desc(assessments.createdAt));
+}
+
+export async function updateAssessmentStatus(assessmentId: string, status: string, updates: Partial<InsertAssessment> = {}) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  await db
+    .update(assessments)
+    .set({ status: status as any, ...updates, updatedAt: new Date() })
+    .where(eq(assessments.assessmentId, assessmentId));
+}
+
+export async function updateAssessment(assessmentId: string, updates: Partial<InsertAssessment>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  await db
+    .update(assessments)
+    .set({ ...updates, updatedAt: new Date() })
+    .where(eq(assessments.assessmentId, assessmentId));
+}
+
+// Prompt Changes queries
+export async function createPromptChange(change: InsertPromptChange) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const result = await db.insert(promptChanges).values(change);
+  return result;
+}
+
+export async function getPromptChangesByAssessment(assessmentId: string) {
+  const db = await getDb();
+  if (!db) return [];
+  
+  return await db
+    .select()
+    .from(promptChanges)
+    .where(eq(promptChanges.assessmentId, assessmentId))
+    .orderBy(desc(promptChanges.submittedAt));
+}
+
+export async function updatePromptChangeVerification(changeId: string, verification: any) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  await db
+    .update(promptChanges)
+    .set({ aiVerification: verification })
+    .where(eq(promptChanges.changeId, changeId));
+}
+
+// Audit Log queries
+export async function createAuditLog(log: InsertAuditLog) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  
+  const result = await db.insert(auditLogs).values(log);
+  return result;
+}
+
+export async function getAuditLogsByAssessment(assessmentId: string) {
+  const db = await getDb();
+  if (!db) return [];
+  
+  return await db
+    .select()
+    .from(auditLogs)
+    .where(eq(auditLogs.assessmentId, assessmentId))
+    .orderBy(desc(auditLogs.timestamp));
+}
+
+// Metrics queries
+export async function getMetricsSummary(startDate?: Date, endDate?: Date) {
+  const db = await getDb();
+  if (!db) return null;
+  
+  const conditions = [];
+  if (startDate) {
+    conditions.push(sql`${assessments.createdAt} >= ${startDate}`);
+  }
+  if (endDate) {
+    conditions.push(sql`${assessments.createdAt} <= ${endDate}`);
+  }
+  
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+  
+  const allAssessments = await db
+    .select()
+    .from(assessments)
+    .where(whereClause);
+  
+  const totalSubmissions = allAssessments.length;
+  const approved = allAssessments.filter(a => a.status === 'APPROVED').length;
+  const approvedWithConditions = allAssessments.filter(a => 
+    a.swatDecision && a.swatDecision.decision === 'APPROVE_WITH_CONDITIONS'
+  ).length;
+  const changesRequested = allAssessments.filter(a => a.status === 'CHANGES_REQUESTED').length;
+  const rejected = allAssessments.filter(a => a.status === 'REJECTED').length;
+  
+  const reviewTimes = allAssessments
+    .filter(a => a.swatDecision && a.swatDecision.reviewTimeHours)
+    .map(a => a.swatDecision!.reviewTimeHours);
+  const avgReviewTimeHours = reviewTimes.length > 0 
+    ? reviewTimes.reduce((a, b) => a + b, 0) / reviewTimes.length 
+    : 0;
+  
+  const slaMetCount = allAssessments.filter(a => a.slaMet === true).length;
+  const slaComplianceRate = totalSubmissions > 0 ? slaMetCount / totalSubmissions : 0;
+  
+  const riskDistribution = {
+    RED: allAssessments.filter(a => a.riskLevel === 'RED').length,
+    YELLOW: allAssessments.filter(a => a.riskLevel === 'YELLOW').length,
+    GREEN: allAssessments.filter(a => a.riskLevel === 'GREEN').length,
+  };
+  
+  return {
+    totalSubmissions,
+    approved,
+    approvedWithConditions,
+    changesRequested,
+    rejected,
+    avgReviewTimeHours,
+    slaComplianceRate,
+    riskDistribution,
+  };
+}
