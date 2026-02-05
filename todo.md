@@ -85,3 +85,9 @@
 - [x] Add logout button to SWAT Dashboard
 - [ ] Test navigation flow between all three portals
 - [ ] Verify SWAT decision buttons are visible and functional
+
+## Phase 11: Fix SWAT Login Issue
+- [x] Check SWAT user password hashes in database
+- [x] Fix password hashing to match stored hashes
+- [ ] Test SWAT login with correct credentials
+- [ ] Verify authentication flow works end-to-end
