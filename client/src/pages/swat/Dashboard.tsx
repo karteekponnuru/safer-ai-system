@@ -3,7 +3,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { trpc } from "@/lib/trpc";
-import { Shield, FileText, Clock, AlertCircle } from "lucide-react";
+import { Shield, FileText, Clock, AlertCircle, LogOut } from "lucide-react";
+import { toast } from "sonner";
+import { useLocation } from "wouter";
 import { Link } from "wouter";
 import { getLoginUrl } from "@/const";
 
@@ -20,6 +22,28 @@ function StatusBadge({ status }: { status: string }) {
   const config = statusMap[status] || { label: status, className: "bg-gray-100 text-gray-700" };
   
   return <Badge className={config.className}>{config.label}</Badge>;
+}
+
+function LogoutButton() {
+  const [, setLocation] = useLocation();
+  const logoutMutation = trpc.swatAuth.logout.useMutation({
+    onSuccess: () => {
+      toast.success("Logged out successfully");
+      setLocation("/swat/login");
+    },
+  });
+
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() => logoutMutation.mutate()}
+      disabled={logoutMutation.isPending}
+    >
+      <LogOut className="h-4 w-4 mr-2" />
+      Logout
+    </Button>
+  );
 }
 
 function RiskBadge({ level }: { level: string }) {
@@ -72,6 +96,7 @@ export default function SwatDashboard() {
               <Link href="/leadership">Leadership Dashboard</Link>
             </Button>
             <span className="text-sm text-muted-foreground">{swatUser?.fullName}</span>
+            <LogoutButton />
           </div>
         </div>
       </header>

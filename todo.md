@@ -78,3 +78,10 @@
 - [x] Update SWAT Dashboard to check SWAT authentication
 - [x] Update SWAT Review Detail to check SWAT authentication
 - [x] Create initial SWAT user accounts with secure passwords
+
+## Phase 10: Navigation & UX Improvements
+- [x] Add portal navigation links to Developer Home page
+- [x] Add quick access cards for SWAT and Leadership portals
+- [x] Add logout button to SWAT Dashboard
+- [ ] Test navigation flow between all three portals
+- [ ] Verify SWAT decision buttons are visible and functional

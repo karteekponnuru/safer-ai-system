@@ -148,6 +148,42 @@ export default function DeveloperHome() {
             </Card>
           </div>
 
+          {/* Portal Access */}
+          <div className="mt-12">
+            <h2 className="text-2xl font-bold mb-4">Portal Access</h2>
+            <div className="grid md:grid-cols-2 gap-4">
+              <Card className="border-2 border-primary/20">
+                <CardHeader>
+                  <Shield className="h-10 w-10 text-primary mb-2" />
+                  <CardTitle>SWAT Command Center</CardTitle>
+                  <CardDescription>
+                    For SWAT reviewers: Login to review assessments and make approval decisions
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Button asChild className="w-full">
+                    <a href="/swat/login">Access SWAT Portal</a>
+                  </Button>
+                </CardContent>
+              </Card>
+
+              <Card className="border-2 border-purple-500/20">
+                <CardHeader>
+                  <CheckCircle className="h-10 w-10 text-purple-600 mb-2" />
+                  <CardTitle>Leadership Dashboard</CardTitle>
+                  <CardDescription>
+                    View metrics, SLA compliance, and overall system analytics
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Button asChild variant="outline" className="w-full">
+                    <Link href="/leadership">View Dashboard</Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+
           {/* Quick Stats */}
           <div className="mt-12 grid grid-cols-3 gap-4">
             <Card>
