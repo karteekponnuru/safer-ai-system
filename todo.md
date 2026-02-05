@@ -91,3 +91,13 @@
 - [x] Fix password hashing to match stored hashes
 - [ ] Test SWAT login with correct credentials
 - [ ] Verify authentication flow works end-to-end
+
+## Phase 12: Reference App Analysis & Updates
+- [x] Extract reference application ZIP file
+- [x] Analyze complete workflow from reference app
+- [x] Update color scheme to Amazon orange and black
+- [x] Fix SWAT review detail page to show complete assessment data
+- [x] Ensure decision buttons (Approve/Reject/Need More Info) are visible
+- [ ] Implement proper agent workflow sequence
+- [ ] Add verification status display on SWAT review page
+- [x] Update all UI components with Amazon branding

@@ -1,16 +1,28 @@
-// SWAT uses separate authentication, not OAuth
+import { useParams, Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { trpc } from "@/lib/trpc";
-import { Shield, ArrowLeft, AlertCircle, CheckCircle, FileText } from "lucide-react";
-import { Link, useParams, useLocation } from "wouter";
+import { Shield, ArrowLeft, CheckCircle, XCircle, AlertCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+
+function StatusBadge({ status }: { status: string }) {
+  const config: Record<string, { label: string; className: string }> = {
+    PENDING: { label: "Pending", className: "status-pending" },
+    UNDER_REVIEW: { label: "Under Review", className: "status-under-review" },
+    CHANGES_REQUESTED: { label: "Changes Requested", className: "status-changes-requested" },
+    READY_FOR_FINAL_REVIEW: { label: "Ready for Final Review", className: "status-ready-for-review" },
+    APPROVED: { label: "Approved", className: "status-approved" },
+    REJECTED: { label: "Rejected", className: "status-rejected" },
+  };
+  
+  const { label, className } = config[status] || { label: status, className: "bg-gray-100" };
+  
+  return <Badge className={className}>{label}</Badge>;
+}
 
 function RiskBadge({ level }: { level: string }) {
   const riskMap: Record<string, { className: string }> = {
@@ -18,33 +30,34 @@ function RiskBadge({ level }: { level: string }) {
     YELLOW: { className: "risk-yellow" },
     GREEN: { className: "risk-green" },
   };
-
-  const config = riskMap[level] || { className: "bg-gray-100 text-gray-700" };
   
-  return <Badge className={config.className}>{level}</Badge>;
+  return <Badge className={riskMap[level]?.className || ""}>{level}</Badge>;
 }
 
 export default function SwatReviewDetail() {
-  const { id } = useParams();
+  const params = useParams();
+  const assessmentId = params.id;
   const [, setLocation] = useLocation();
+  const [decisionNotes, setDecisionNotes] = useState("");
+
+  // Check SWAT authentication
   const { data: swatUser, isLoading: authLoading } = trpc.swatAuth.me.useQuery();
-  const { data: assessment, isLoading } = trpc.assessments.getById.useQuery(
-    { assessmentId: id! },
-    { enabled: !!swatUser && !!id }
+
+  // Fetch assessment details
+  const { data: assessment, isLoading, refetch } = trpc.assessments.getById.useQuery(
+    { assessmentId: assessmentId! },
+    { enabled: !!assessmentId }
   );
 
-  const [decision, setDecision] = useState<string>("APPROVE");
-  const [comments, setComments] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-
+  // Submit decision mutation
   const submitDecisionMutation = trpc.swat.submitDecision.useMutation({
-    onSuccess: (data) => {
-      toast.success(data.message);
-      setLocation("/swat");
+    onSuccess: () => {
+      toast.success("Decision submitted successfully");
+      refetch();
+      setDecisionNotes("");
     },
     onError: (error) => {
-      toast.error(error.message);
-      setSubmitting(false);
+      toast.error(`Failed to submit decision: ${error.message}`);
     },
   });
 
@@ -57,280 +70,283 @@ export default function SwatReviewDetail() {
   }
 
   if (!swatUser) {
-    window.location.href = "/swat/login";
+    setLocation("/swat/login");
     return null;
   }
 
   if (!assessment) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Card>
-          <CardContent className="py-12 text-center">
-            <AlertCircle className="h-16 w-16 text-muted-foreground mx-auto mb-4" />
-            <CardTitle className="mb-2">Assessment not found</CardTitle>
-            <Button asChild className="mt-4">
-              <Link href="/swat">Back to Queue</Link>
-            </Button>
-          </CardContent>
-        </Card>
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold mb-2">Assessment Not Found</h2>
+          <Button asChild>
+            <Link href="/swat/dashboard">Back to Dashboard</Link>
+          </Button>
+        </div>
       </div>
     );
   }
 
-  const handleSubmitDecision = () => {
-    if (!comments.trim()) {
-      toast.error("Please provide comments for your decision");
+  const handleDecision = (decision: "APPROVE" | "REJECT" | "REQUEST_CHANGES") => {
+    if ((decision === "REJECT" || decision === "REQUEST_CHANGES") && !decisionNotes.trim()) {
+      toast.error("Please provide notes for this decision");
       return;
     }
 
-    setSubmitting(true);
-
-    const requiredChanges = decision === "REQUEST_CHANGES" && assessment.requiredFixes
-      ? assessment.requiredFixes.map((fix: any) => fix.fixId)
-      : [];
-
     submitDecisionMutation.mutate({
-      assessmentId: id!,
-      decision: decision as any,
-      requiredChanges,
-      comments,
+      assessmentId: assessment.assessmentId,
+      decision,
+      comments: decisionNotes,
       requiresResubmission: decision === "REQUEST_CHANGES",
+      requiredChanges: decision === "REQUEST_CHANGES" ? [] : undefined,
     });
   };
+
+  // Parse consultation report - use mock data for now
+  const consultation = assessment.requiredFixes ? {
+    ai_recommendation: assessment.aiRecommendation,
+    required_fixes: assessment.requiredFixes,
+    recommended_fixes: [],
+    asr_tasks: []
+  } : null;
+  const requiredFixes = consultation?.required_fixes || [];
+  const recommendedFixes = consultation?.recommended_fixes || [];
+  const asrTasks = consultation?.asr_tasks || [];
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
       {/* Header */}
       <header className="border-b bg-card">
         <div className="container py-4 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Link href="/swat">
-              <Button variant="ghost" size="icon">
-                <ArrowLeft className="h-5 w-5" />
-              </Button>
-            </Link>
-            <div className="flex items-center gap-2">
-              <Shield className="h-8 w-8 text-primary" />
-              <span className="text-xl font-bold">SAFER-AI</span>
-            </div>
+          <div className="flex items-center gap-2">
+            <Shield className="h-8 w-8 text-primary" />
+            <span className="text-xl font-bold">SAFER-AI</span>
+            <Badge variant="outline" className="ml-2">SWAT Review</Badge>
           </div>
           <div className="flex items-center gap-4">
-            <span className="text-sm text-muted-foreground">{swatUser?.fullName}</span>
+            <span className="text-sm text-muted-foreground">{swatUser.fullName}</span>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
       <main className="flex-1 container py-8">
-        <div className="max-w-6xl mx-auto grid grid-cols-3 gap-6">
-          {/* Left Column - Assessment Details */}
-          <div className="col-span-2 space-y-6">
-            {/* Header */}
-            <div>
-              <div className="flex items-start justify-between mb-4">
-                <div>
-                  <h1 className="text-3xl font-bold mb-2">{assessment.projectName}</h1>
-                  <p className="text-muted-foreground flex items-center gap-2">
-                    <FileText className="h-4 w-4" />
-                    {assessment.assessmentId}
-                  </p>
-                </div>
-                <RiskBadge level={assessment.riskLevel} />
-              </div>
-            </div>
+        <div className="max-w-7xl mx-auto">
+          {/* Back Button */}
+          <Button variant="ghost" asChild className="mb-6">
+            <Link href="/swat/dashboard">
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back to Queue
+            </Link>
+          </Button>
 
-            {/* AI Analysis Summary */}
+          {/* Page Title */}
+          <div className="mb-8">
+            <h1 className="text-3xl font-bold mb-2">{assessment.projectName}</h1>
+            <p className="text-muted-foreground">
+              Assessment ID: {assessment.assessmentId} | Submitted by: {assessment.developer}
+            </p>
+          </div>
+
+          {/* Grid Layout */}
+          <div className="grid lg:grid-cols-2 gap-6 mb-6">
+            {/* Summary Card */}
             <Card>
               <CardHeader>
-                <CardTitle>AI Analysis Summary</CardTitle>
+                <CardTitle>Assessment Summary</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <p className="text-sm text-muted-foreground">AI Recommendation</p>
-                    <p className="font-medium">{assessment.aiRecommendation}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Confidence</p>
-                    <p className="font-medium">{((assessment.aiConfidence || 0) * 100).toFixed(0)}%</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Risk Score</p>
-                    <p className="font-medium">{assessment.riskScore}/40</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">Developer</p>
-                    <p className="font-medium">{assessment.developer}</p>
-                  </div>
+              <CardContent className="space-y-3">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Assessment Type:</span>
+                  <Badge variant="outline">{assessment.assessmentType}</Badge>
                 </div>
-                {assessment.executiveSummary && (
-                  <>
-                    <Separator />
-                    <div>
-                      <p className="text-sm font-medium mb-2">Executive Summary</p>
-                      <p className="text-sm text-muted-foreground">{assessment.executiveSummary}</p>
-                    </div>
-                  </>
-                )}
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Risk Level:</span>
+                  <RiskBadge level={assessment.riskLevel} />
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Status:</span>
+                  <StatusBadge status={assessment.status} />
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">AI Recommendation:</span>
+                  <span className="font-medium">{consultation?.ai_recommendation || "N/A"}</span>
+                </div>
+                <Separator />
+                <div>
+                  <span className="text-muted-foreground">Submitted:</span>
+                  <p className="font-medium">{new Date(assessment.createdAt).toLocaleString()}</p>
+                </div>
               </CardContent>
             </Card>
 
-            {/* Risk Breakdown */}
+            {/* Risk Analysis Card */}
             <Card>
               <CardHeader>
-                <CardTitle>Risk Breakdown</CardTitle>
+                <CardTitle>Risk Analysis</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {assessment.riskBreakdown && Object.entries(assessment.riskBreakdown).map(([key, value]) => (
+                  <div key={key} className="space-y-1">
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm font-medium capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}</span>
+                      <span className="text-sm text-muted-foreground">{value}%</span>
+                    </div>
+                    <div className="w-full bg-muted rounded-full h-2">
+                      <div
+                        className="bg-primary h-2 rounded-full transition-all"
+                        style={{ width: `${value}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Required Fixes */}
+          {requiredFixes.length > 0 && (
+            <Card className="mb-6">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <AlertCircle className="h-5 w-5 text-red-600" />
+                  Required Fixes ({requiredFixes.length})
+                </CardTitle>
+                <CardDescription>These issues must be addressed before approval</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {requiredFixes.map((fix: any, idx: number) => (
+                    <div key={idx} className="border-l-4 border-red-500 pl-4 py-2">
+                      <div className="flex items-start justify-between mb-2">
+                        <h4 className="font-semibold">{fix.fix_id}: {fix.title}</h4>
+                        <Badge variant="destructive">Required</Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground mb-2">{fix.description}</p>
+                      <div className="text-sm">
+                        <span className="font-medium">Current: </span>
+                        <code className="bg-muted px-2 py-1 rounded">{fix.current_state}</code>
+                      </div>
+                      <div className="text-sm mt-1">
+                        <span className="font-medium">Expected: </span>
+                        <code className="bg-muted px-2 py-1 rounded">{fix.expected_state}</code>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Recommended Fixes */}
+          {recommendedFixes.length > 0 && (
+            <Card className="mb-6">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <CheckCircle className="h-5 w-5 text-yellow-600" />
+                  Recommended Fixes ({recommendedFixes.length})
+                </CardTitle>
+                <CardDescription>Suggested improvements for better security</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {recommendedFixes.map((fix: any, idx: number) => (
+                    <div key={idx} className="border-l-4 border-yellow-500 pl-4 py-2">
+                      <div className="flex items-start justify-between mb-2">
+                        <h4 className="font-semibold">{fix.fix_id}: {fix.title}</h4>
+                        <Badge variant="outline" className="bg-yellow-50">Recommended</Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground">{fix.description}</p>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* ASR Tasks */}
+          {asrTasks.length > 0 && (
+            <Card className="mb-6">
+              <CardHeader>
+                <CardTitle>ASR (AgentZ Security Review) Tasks</CardTitle>
+                <CardDescription>Applicable security review tasks for this assessment</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
-                  {Object.entries(assessment.riskBreakdown).map(([key, value]) => (
-                    <div key={key}>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-sm capitalize">
-                          {key.replace(/([A-Z])/g, ' $1').trim()}
-                        </span>
-                        <span className="text-sm font-medium">{value}%</span>
+                  {asrTasks.map((task: any, idx: number) => (
+                    <div key={idx} className="border rounded-lg p-4">
+                      <div className="flex items-center justify-between mb-2">
+                        <h4 className="font-semibold">{task.task_id}</h4>
+                        <Badge>{task.category}</Badge>
                       </div>
-                      <div className="w-full bg-secondary rounded-full h-2">
-                        <div
-                          className={`h-2 rounded-full ${
-                            (value as number) >= 70
-                              ? 'bg-red-500'
-                              : (value as number) >= 50
-                              ? 'bg-yellow-500'
-                              : 'bg-green-500'
-                          }`}
-                          style={{ width: `${value}%` }}
-                        />
-                      </div>
+                      <p className="text-sm text-muted-foreground">{task.narrative}</p>
                     </div>
                   ))}
                 </div>
               </CardContent>
             </Card>
+          )}
 
-            {/* Required Fixes */}
-            {assessment.requiredFixes && assessment.requiredFixes.length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <AlertCircle className="h-5 w-5 text-red-600" />
-                    Required Fixes ({assessment.requiredFixes.length})
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {assessment.requiredFixes.map((fix: any) => (
-                    <div key={fix.fixId} className="border-l-4 border-red-500 pl-4">
-                      <div className="flex items-center gap-2 mb-2">
-                        <Badge variant="outline">{fix.fixId}</Badge>
-                        <p className="font-medium">{fix.issue}</p>
-                      </div>
-                      <p className="text-sm text-muted-foreground mb-2">
-                        <strong>Expected Change:</strong> {fix.expectedChange}
-                      </p>
-                      <div className="bg-muted p-3 rounded-md">
-                        <p className="text-xs font-mono">{fix.example}</p>
-                      </div>
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
-            )}
-          </div>
+          {/* Decision Panel */}
+          <Card className="border-2 border-primary/20">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Shield className="h-5 w-5 text-primary" />
+                SWAT Decision
+              </CardTitle>
+              <CardDescription>
+                Make your final decision on this assessment
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <label className="text-sm font-medium mb-2 block">
+                  Decision Notes {assessment.status !== "APPROVED" && <span className="text-red-600">*</span>}
+                </label>
+                <Textarea
+                  value={decisionNotes}
+                  onChange={(e) => setDecisionNotes(e.target.value)}
+                  placeholder="Provide notes for your decision (required for Reject or Request Changes)"
+                  className="min-h-[100px]"
+                />
+              </div>
 
-          {/* Right Column - Decision Panel */}
-          <div className="col-span-1">
-            <Card className="sticky top-4">
-              <CardHeader>
-                <CardTitle>SWAT Decision</CardTitle>
-                <CardDescription>
-                  Make your final decision on this assessment
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                {/* Decision Radio Group */}
-                <div>
-                  <Label className="text-sm font-medium mb-3 block">Decision *</Label>
-                  <RadioGroup value={decision} onValueChange={setDecision}>
-                    <div className="flex items-center space-x-2 mb-2">
-                      <RadioGroupItem value="APPROVE" id="approve" />
-                      <Label htmlFor="approve" className="font-normal cursor-pointer">
-                        <div>
-                          <p className="font-medium">Approve</p>
-                          <p className="text-xs text-muted-foreground">
-                            No changes needed
-                          </p>
-                        </div>
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-2 mb-2">
-                      <RadioGroupItem value="APPROVE_WITH_CONDITIONS" id="approve-conditions" />
-                      <Label htmlFor="approve-conditions" className="font-normal cursor-pointer">
-                        <div>
-                          <p className="font-medium">Approve with Conditions</p>
-                          <p className="text-xs text-muted-foreground">
-                            Minor conditions apply
-                          </p>
-                        </div>
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-2 mb-2">
-                      <RadioGroupItem value="REQUEST_CHANGES" id="request-changes" />
-                      <Label htmlFor="request-changes" className="font-normal cursor-pointer">
-                        <div>
-                          <p className="font-medium">Request Changes</p>
-                          <p className="text-xs text-muted-foreground">
-                            Developer must fix issues
-                          </p>
-                        </div>
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <RadioGroupItem value="REJECT" id="reject" />
-                      <Label htmlFor="reject" className="font-normal cursor-pointer">
-                        <div>
-                          <p className="font-medium">Reject</p>
-                          <p className="text-xs text-muted-foreground">
-                            Critical issues, cannot proceed
-                          </p>
-                        </div>
-                      </Label>
-                    </div>
-                  </RadioGroup>
-                </div>
-
-                {/* Comments */}
-                <div>
-                  <Label htmlFor="comments" className="text-sm font-medium mb-2 block">
-                    Comments *
-                  </Label>
-                  <Textarea
-                    id="comments"
-                    placeholder="Provide detailed feedback for the developer..."
-                    rows={8}
-                    value={comments}
-                    onChange={(e) => setComments(e.target.value)}
-                  />
-                </div>
-
-                {/* Submit Button */}
+              <div className="flex gap-3">
                 <Button
-                  className="w-full"
-                  size="lg"
-                  onClick={handleSubmitDecision}
-                  disabled={submitting}
+                  onClick={() => handleDecision("APPROVE")}
+                  disabled={submitDecisionMutation.isPending}
+                  className="flex-1"
                 >
-                  {submitting ? (
-                    <>
-                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                      Submitting...
-                    </>
-                  ) : (
-                    <>Submit Decision</>
-                  )}
+                  <CheckCircle className="h-4 w-4 mr-2" />
+                  Approve
                 </Button>
-              </CardContent>
-            </Card>
-          </div>
+                <Button
+                  onClick={() => handleDecision("REQUEST_CHANGES")}
+                  disabled={submitDecisionMutation.isPending}
+                  variant="outline"
+                  className="flex-1"
+                >
+                  <AlertCircle className="h-4 w-4 mr-2" />
+                  Needs Work
+                </Button>
+                <Button
+                  onClick={() => handleDecision("REJECT")}
+                  disabled={submitDecisionMutation.isPending}
+                  variant="destructive"
+                  className="flex-1"
+                >
+                  <XCircle className="h-4 w-4 mr-2" />
+                  Reject
+                </Button>
+              </div>
+
+              {submitDecisionMutation.isPending && (
+                <div className="text-center text-sm text-muted-foreground">
+                  Submitting decision...
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </div>
       </main>
     </div>
